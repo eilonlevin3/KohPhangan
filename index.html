@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Koh Phangan</title>
-  <meta name="description" content="Koh Phangan island map with saved places, beaches, waterfalls and viewpoints.">
+  <meta name="description" content="Koh Phangan island map with saved places, beaches, waterfalls, viewpoints, a distance ruler and the weather forecast.">
   <meta name="theme-color" content="#0d1117">
   <meta name="color-scheme" content="dark">
   <link rel="manifest" href="manifest.webmanifest">
@@ -14,7 +14,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Phangan">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
-  <link rel="stylesheet" href="css/app.css?v=3">
+  <link rel="stylesheet" href="css/app.css?v=4">
 </head>
 <body>
   <header class="top">
@@ -23,6 +23,7 @@
       <nav class="tabs" role="tablist">
         <a href="#/map" data-tab="map" role="tab">🗺️ Map</a>
         <a href="#/places" data-tab="places" role="tab">📍 Places</a>
+        <a href="#/weather" data-tab="weather" role="tab">⛅ Weather</a>
       </nav>
     </div>
   </header>
@@ -30,11 +31,13 @@
     <div id="map"></div>
   </section>
   <main class="wrap" id="places-page" hidden></main>
+  <main class="wrap" id="weather-page" hidden></main>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-  <script src="js/data.js?v=2"></script>
-  <script src="js/map.js?v=2"></script>
-  <script src="js/places.js?v=2"></script>
-  <script src="js/app.js?v=2"></script>
+  <script src="js/data.js?v=3"></script>
+  <script src="js/map.js?v=3"></script>
+  <script src="js/places.js?v=3"></script>
+  <script src="js/weather.js?v=1"></script>
+  <script src="js/app.js?v=3"></script>
   <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');</script>
 </body>
 </html>

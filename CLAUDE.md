@@ -1,15 +1,23 @@
 # Koh Phangan: instructions for Claude (including the Telegram bot session)
 
 The owner's island map for a vacation on Koh Phangan, Thailand (started 2026-12-31 by Telegram; the owner said
-"Cogan" by voice = Koh Phangan). Two tabs:
+"Cogan" by voice = Koh Phangan). Three tabs:
 
-- **Map** (`#/map`): the whole island, scrollable/zoomable, Esri satellite (with road overlay) or CARTO streets.
+- **Map** (`#/map`): the whole island, scrollable/zoomable, Esri satellite (with road + place-name overlays) or Esri
+  World_Street_Map, switched by the visible top-left button (also in the layers menu; choice kept in `kp-base`).
+  CARTO tiles need an API key now ("API KEY REQUIRED" images, found 2026-12-31): do not use them. 📏 = distance ruler
+  (tap points, straight-line total at each point, drag dots, Undo/Clear/Done, "By road" opens Google Maps directions
+  through the points; other markers ignore taps while measuring).
   Layers: "My places" (the owner's saved Google Maps places, big coloured emoji pins by category) and island basics
   from OSM: Beaches, Waterfalls, Viewpoints, Piers, Hospitals (off by default), Village names. Below z13 the basics
   shrink to small dots so the owner's places stand out. Popup: name, category, the owner's note, Directions and
   Google Maps buttons. ◎ = where am I.
 - **Places** (`#/places`): the owner's places as a list by category with search; tap a row = map at that place,
   ➜ = Google Maps directions.
+- **Weather** (`#/weather`, js/weather.js): Open-Meteo forecast (9.73, 100.01, Asia/Bangkok, 14 days): now card (with
+  sea temperature), hourly strip for the chosen day, 14-day list (rain, wind, max waves for 8 days, UV). Waves and sea
+  temperature from the Open-Meteo marine API at 9.66, 100.0 (sea off Thong Sala). Cached 30 min in `kp-weather`, shown
+  stale when offline.
 
 - Repo: `C:\Repos\Phangan`. No build step, vanilla JS, classic `<script>` tags, Leaflet 1.9.4 from unpkg. Namespace `KP`.
   Local run: `start.bat` (http://localhost:8785/).

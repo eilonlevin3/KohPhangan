@@ -22,10 +22,15 @@
       L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, maxNativeZoom: 18,
         attribution: 'Imagery © Esri, Maxar, Earthstar Geographics' }),
       L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, maxNativeZoom: 18, opacity: 0.7 }),
+      // Street and place names on top of the photo.
+      L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, maxNativeZoom: 18 }),
     ]);
-    const streets = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', { maxZoom: 19, subdomains: 'abcd',
-      attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> © CARTO' });
-    sat.addTo(map);
+    // CARTO basemaps now need an API key (tiles say "API KEY REQUIRED"), so streets come from Esri too.
+    const streets = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, maxNativeZoom: 18,
+      attribution: 'Map © Esri, HERE, Garmin, OpenStreetMap contributors' });
+    let base = localStorage.getItem('kp-base') === 'streets' ? 'streets' : 'sat';
+    (base === 'sat' ? sat : streets).addTo(map);
+    map.on('baselayerchange', (e) => { base = e.layer === streets ? 'streets' : 'sat'; sync(); });
     map.fitBounds(KP.data.ISLAND);
 
     const mine = L.layerGroup().addTo(map);
@@ -57,9 +62,78 @@
       L.DomEvent.disableClickPropagation(b); b.onclick = locate; return b;
     } });
     new Loc().addTo(map);
+    // Ruler.
+    const Rul = L.Control.extend({ options: { position: 'bottomright' }, onAdd() {
+      const b = L.DomUtil.create('button', 'locate ruler'); b.type = 'button'; b.title = 'Measure distance'; b.textContent = '📏';
+      L.DomEvent.disableClickPropagation(b); b.onclick = () => measure(!measuring); return b;
+    } });
+    new Rul().addTo(map);
+    // Satellite / Streets switch (also in the layers menu).
+    let swb = null;
+    const sync = () => {
+      try { localStorage.setItem('kp-base', base); } catch (e) {}
+      if (swb) swb.innerHTML = base === 'sat' ? '🗺️ Streets' : '🛰️ Satellite';
+    };
+    const Sw = L.Control.extend({ options: { position: 'topleft' }, onAdd() {
+      swb = L.DomUtil.create('button', 'baseswitch'); swb.type = 'button'; swb.title = 'Satellite or street map';
+      L.DomEvent.disableClickPropagation(swb);
+      swb.onclick = () => {
+        const [off, on] = base === 'sat' ? [sat, streets] : [streets, sat];
+        map.removeLayer(off); map.addLayer(on); base = on === streets ? 'streets' : 'sat'; sync();
+      };
+      return swb;
+    } });
+    new Sw().addTo(map); sync();
+    map.on('click', (e) => { if (measuring) { pts.push(e.latlng); draw(); } });
     // Village names only when zoomed in a bit (they crowd the whole-island view).
     const lab = () => document.getElementById('map').classList.toggle('far', map.getZoom() < 13);
     map.on('zoomend', lab); lab();
+  }
+
+  // Distance ruler: tap points on the map, the line shows the distance so far at each point; dots can be dragged.
+  let measuring = false, pts = [], mLayer = null, panel = null;
+  const fmt = (m) => (m < 1000 ? Math.round(m / 10) * 10 + ' m' : (m / 1000).toFixed(m < 10000 ? 2 : 1) + ' km');
+  function measure(on) {
+    measuring = on;
+    const el = document.getElementById('map');
+    el.classList.toggle('measuring', on);
+    document.querySelector('.ruler').classList.toggle('on', on);
+    if (!panel) {
+      panel = document.createElement('div'); panel.className = 'measure';
+      L.DomEvent.disableClickPropagation(panel);
+      document.getElementById('map-page').appendChild(panel);
+      panel.onclick = (e) => {
+        const a = e.target.dataset.a;
+        if (a === 'undo') { pts.pop(); draw(); } else if (a === 'clear') { pts = []; draw(); } else if (a === 'done') measure(false);
+      };
+    }
+    panel.hidden = !on;
+    if (on) { map.closePopup(); mLayer = mLayer || L.layerGroup().addTo(map); }
+    else { pts = []; if (mLayer) mLayer.clearLayers(); }
+    draw();
+  }
+  function draw() {
+    if (!panel || !mLayer) return;
+    mLayer.clearLayers();
+    let tot = 0;
+    if (pts.length > 1) L.polyline(pts, { color: '#fff', weight: 5, opacity: 0.85, interactive: false }).addTo(mLayer);
+    if (pts.length > 1) L.polyline(pts, { color: '#f03e3e', weight: 3, dashArray: '8 6', interactive: false }).addTo(mLayer);
+    pts.forEach((p, i) => {
+      if (i) tot += map.distance(pts[i - 1], p);
+      const m = L.marker(p, { draggable: true, zIndexOffset: 1000, icon: L.divIcon({ className: 'ms', iconSize: [18, 18], iconAnchor: [9, 9],
+        html: '<span class="mdot"></span>' + (i ? '<span class="mlab">' + fmt(tot) + '</span>' : '') }) }).addTo(mLayer);
+      m.on('drag', (e) => { pts[i] = e.target.getLatLng(); });
+      m.on('dragend', draw);
+    });
+    const road = pts.length > 1 ? 'https://www.google.com/maps/dir/?api=1&travelmode=driving&origin=' + pts[0].lat.toFixed(6) + ',' + pts[0].lng.toFixed(6) +
+      '&destination=' + pts[pts.length - 1].lat.toFixed(6) + ',' + pts[pts.length - 1].lng.toFixed(6) +
+      (pts.length > 2 ? '&waypoints=' + pts.slice(1, -1).map((p) => p.lat.toFixed(6) + ',' + p.lng.toFixed(6)).join('%7C') : '') : '';
+    panel.innerHTML = '<div class="mtot">' + (pts.length < 2 ? (pts.length ? 'Tap the next point' : 'Tap the map to start measuring') :
+      '📏 <b>' + fmt(tot) + '</b> <span class="muted">in a straight line</span>') + '</div>' +
+      '<div class="mbtn">' + (road ? '<a href="' + road + '" target="_blank" rel="noopener">By road ↗</a>' : '') +
+      '<button type="button" data-a="undo"' + (pts.length ? '' : ' disabled') + '>Undo</button>' +
+      '<button type="button" data-a="clear"' + (pts.length ? '' : ' disabled') + '>Clear</button>' +
+      '<button type="button" data-a="done" class="mdone">Done</button></div>';
   }
 
   function locate() {
