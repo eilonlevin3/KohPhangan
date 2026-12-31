@@ -1,5 +1,5 @@
 /* Network-first app shell so updates show at once; the cached copy when offline. Map tiles are not cached. */
-const CACHE = 'phangan-v5';
+const CACHE = 'phangan-v6';
 const SHELL = ['./', 'index.html', 'css/app.css', 'js/data.js', 'js/map.js', 'js/places.js', 'js/weather.js', 'js/app.js', 'data/places.json', 'data/island.json', 'data/contours.json', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png'];
 
 self.addEventListener('install', (e) => {

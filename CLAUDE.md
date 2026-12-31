@@ -14,6 +14,9 @@ The owner's island map for a vacation on Koh Phangan, Thailand (started 2026-12-
   Google Maps buttons. ◎ = where am I.
 - **Places** (`#/places`): the owner's places as a list by category with search; tap a row = map at that place,
   ➜ = Google Maps directions.
+- Google Maps links (popups, ➜, ruler "By road") open the Google Maps app on iPhone/iPad: a click handler in js/app.js
+  turns www.google.com/maps/dir|search and maps.google.com/?cid= links into comgooglemaps:// / comgooglemapsurl://,
+  with the website as fallback after 1.5 s if the page did not go to the background. Keep the https links in the HTML.
 - **Weather** (`#/weather`, js/weather.js): Open-Meteo forecast (9.73, 100.01, Asia/Bangkok, 14 days): now card (with
   sea temperature), hourly strip for the chosen day, 14-day list (rain, wind, max waves for 8 days, UV). Waves and sea
   temperature from the Open-Meteo marine API at 9.66, 100.0 (sea off Thong Sala). Cached 30 min in `kp-weather`, shown
