@@ -31,6 +31,7 @@ The owner's island map for a vacation on Koh Phangan, Thailand (started 2026-12-
 | What | Source |
 |---|---|
 | My places | Owner 2026-12-31 sent a shared Google Maps list: "קופנגן של עייש" by Adi Ayash (public list, 84 places, notes in Hebrew, kept as written, shown dir=auto). `scripts/import_places.py` reads the JSON the list page loads (entitylist/getlist, no login) and sets categories by hand (CAT dict; 4 unknown = other); Hebrew names -> English (NAME_EN); the list's intro + phone numbers (taxi, motorbike, car rental, ferry) go in `source`, shown at the top of Places. Rerun to pick up new places. `data/places.json` `{places: [{n, p: [lat, lon], c: category, t: owner note, u: Google Maps link}]}`. Categories in `CATS` (js/data.js): food, cafe, bar, beach, wellness, nature, activity, stay, shop, other. From the owner's Google Maps saved list (Google has no API for saved lists: shared-list link or Google Takeout). |
+| Altitude lines | `data/contours.json` (110 KB) from `scripts/contours.py` (copied from Ischgl): AWS terrarium z14 DEM, gaussian 1.6 px, every 20 m from 20 m (top ~626 m), box 9.64-9.83 N, 99.94-100.10 E. Overlay "⛰️ Altitude lines" (on by default, choice kept in `kp-alt`), `Contours` canvas layer in js/map.js: 100 m from z12, labels from z13, 20 m from z14; light on satellite, brown on streets. |
 | Island basics | `data/island.json` from `scripts/island.py` (Overpass, ODbL): beaches 35, waterfalls 12, viewpoints 9, piers 7, hospitals 5, villages 20. Same names within 400 m merged; bar-viewpoints skipped. |
 
 ## Trip context

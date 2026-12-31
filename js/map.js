@@ -5,6 +5,68 @@
   let map = null, me = null, meAcc = null, watching = false;
   const markers = {};   // owner's places by id, for the Places tab's "show on map"
 
+  // Altitude lines (owner 2026-12-31): data/contours.json every 20 m (scripts/contours.py, same as the Ischgl app).
+  // 100 m lines from z12, labelled from z13; 20 m lines from z14. Light on the satellite photo, brown on streets.
+  const Contours = L.Layer.extend({
+    initialize(dark) { this.dark = dark; },
+    onAdd(m) {
+      const pane = m.getPane('contours') || m.createPane('contours');
+      pane.style.zIndex = 390; pane.style.pointerEvents = 'none';
+      this.c = L.DomUtil.create('canvas', '', pane);
+      this.ev = { moveend: this.draw, zoomstart: () => { this.c.style.visibility = 'hidden'; }, resize: this.draw, viewreset: this.draw };
+      m.on(this.ev, this);
+      if (!this.lines) fetch('data/contours.json').then((r) => r.json()).then((d) => {
+        this.lines = d.lines.map(([e, f]) => {
+          const pts = []; let la = 0, lo = 0;
+          for (let i = 0; i < f.length; i += 2) { la += f[i]; lo += f[i + 1]; pts.push(L.latLng(la / 1e5, lo / 1e5)); }
+          return { e, pts, bb: L.latLngBounds(pts) };
+        });
+        this.draw();
+      }).catch(() => {});
+      this.draw();
+    },
+    onRemove(m) { m.off(this.ev, this); this.c.remove(); },
+    draw() {
+      const m = this._map; if (!m || !this.lines) return;
+      const sz = m.getSize(), dpr = window.devicePixelRatio || 1, c = this.c, z = m.getZoom();
+      c.width = sz.x * dpr; c.height = sz.y * dpr; c.style.width = sz.x + 'px'; c.style.height = sz.y + 'px';
+      L.DomUtil.setPosition(c, m.containerPointToLayerPoint([0, 0])); c.style.visibility = '';
+      const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (z < 12) return;
+      const sat = this.dark(), vb = m.getBounds().pad(0.05), view = L.bounds([0, 0], [sz.x, sz.y]);
+      const col = sat ? ['rgba(255,236,190,.85)', 'rgba(255,236,190,.5)'] : ['rgba(122,72,30,.8)', 'rgba(122,72,30,.45)'];
+      const minor = z >= 14, major = [];
+      g.lineJoin = 'round';
+      this.lines.forEach((l) => {
+        const isMaj = l.e % 100 === 0;
+        if ((!isMaj && !minor) || !vb.intersects(l.bb)) return;
+        const P = l.pts.map((p) => m.latLngToContainerPoint(p));
+        g.beginPath(); P.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)));
+        g.strokeStyle = isMaj ? col[0] : col[1]; g.lineWidth = isMaj ? (z >= 15 ? 1.5 : 1.1) : 0.8;
+        g.stroke();
+        if (isMaj && z >= 13) major.push({ e: l.e, P });
+      });
+      // Height labels along the 100 m lines, upright, every ~320 px, skipping overlaps.
+      const boxes = [];
+      g.font = '600 10.5px system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      major.forEach(({ e, P }) => {
+        let acc = 160;
+        for (let i = 1; i < P.length; i++) {
+          const a = P[i - 1], b = P[i], d = a.distanceTo(b); acc += d;
+          if (acc < 320 || d < 3) continue;
+          const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
+          if (!view.contains([x, y])) continue;
+          if (boxes.some((o) => Math.abs(o.x - x) < 40 && Math.abs(o.y - y) < 18)) continue;
+          acc = 0; boxes.push({ x, y });
+          let ang = Math.atan2(b.y - a.y, b.x - a.x); if (ang > Math.PI / 2) ang -= Math.PI; if (ang < -Math.PI / 2) ang += Math.PI;
+          g.save(); g.translate(x, y); g.rotate(ang);
+          g.lineWidth = 3; g.strokeStyle = sat ? 'rgba(0,0,0,.75)' : 'rgba(255,255,255,.85)'; g.strokeText(e + ' m', 0, 0);
+          g.fillStyle = sat ? '#ffecbe' : '#6b3d14'; g.fillText(e + ' m', 0, 0); g.restore();
+        }
+      });
+    },
+  });
+
   function popup(x, kind) {
     return '<div class="pp"><b>' + esc(x.n) + '</b><small>' + esc(kind) + '</small>' +
       (x.t ? '<p dir="auto">' + esc(x.t).replace(/\n/g, '<br>') + '</p>' : '') +
@@ -43,6 +105,10 @@
     });
     const areas = L.layerGroup().addTo(map);
     overlays['Village names'] = areas;
+    const contours = new Contours(() => base === 'sat');
+    if (localStorage.getItem('kp-alt') !== 'off') contours.addTo(map);
+    overlays['⛰️ Altitude lines'] = contours;
+    map.on('overlayadd overlayremove', (e) => { if (e.layer === contours) try { localStorage.setItem('kp-alt', e.type === 'overlayadd' ? 'on' : 'off'); } catch (er) {} });
     L.control.layers({ Satellite: sat, Streets: streets }, overlays, { position: 'topright' }).addTo(map);
 
     KP.data.island().then((d) => {
@@ -73,6 +139,7 @@
     const sync = () => {
       try { localStorage.setItem('kp-base', base); } catch (e) {}
       if (swb) swb.innerHTML = base === 'sat' ? '🗺️ Streets' : '🛰️ Satellite';
+      contours.draw();
     };
     const Sw = L.Control.extend({ options: { position: 'topleft' }, onAdd() {
       swb = L.DomUtil.create('button', 'baseswitch'); swb.type = 'button'; swb.title = 'Satellite or street map';
